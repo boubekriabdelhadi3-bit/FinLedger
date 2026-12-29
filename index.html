@@ -277,7 +277,59 @@
     .copy-bar { position: fixed; z-index: 90; background: #020617; color: #fff; border: 1px solid #3b82f6; border-radius: 8px; padding: 5px 8px; display: flex; align-items: center; gap: 8px; box-shadow: 0 10px 25px rgba(0,0,0,0.35); max-width: 300px; }
     .copy-bar .cb-txt { font-size: 11px; color: #cbd5e1; max-width: 165px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .copy-toast { position: fixed; bottom: 16px; right: 16px; z-index: 95; background: #064e3b; color: #fff; border: 1px solid #10b981; border-radius: 8px; padding: 8px 14px; font-size: 12px; font-weight: 600; box-shadow: 0 10px 25px rgba(0,0,0,0.25); }
-  </style>
+  
+/* FINLEDGER_ALL_MODAL_EDGE_RESIZE */
+.modal-bg > .modal-box.fl-edge-resizable {
+  position: absolute !important;
+  flex: none !important;
+  margin: 0 !important;
+  overflow: hidden !important;
+  min-width: 360px;
+  min-height: 220px;
+  max-width: none !important;
+  max-height: none !important;
+}
+.fl-resize-handle {
+  position: absolute;
+  z-index: 99999;
+  touch-action: none;
+  user-select: none;
+}
+.fl-resize-handle[data-edge="n"],
+.fl-resize-handle[data-edge="s"] {
+  left: 10px; right: 10px; height: 10px; cursor: ns-resize;
+}
+.fl-resize-handle[data-edge="e"],
+.fl-resize-handle[data-edge="w"] {
+  top: 10px; bottom: 10px; width: 10px; cursor: ew-resize;
+}
+.fl-resize-handle[data-edge="n"] { top: 0; }
+.fl-resize-handle[data-edge="s"] { bottom: 0; }
+.fl-resize-handle[data-edge="e"] { right: 0; }
+.fl-resize-handle[data-edge="w"] { left: 0; }
+.fl-resize-handle[data-edge="ne"],
+.fl-resize-handle[data-edge="nw"],
+.fl-resize-handle[data-edge="se"],
+.fl-resize-handle[data-edge="sw"] {
+  width: 16px; height: 16px;
+}
+.fl-resize-handle[data-edge="ne"] { top: 0; right: 0; cursor: nesw-resize; }
+.fl-resize-handle[data-edge="nw"] { top: 0; left: 0; cursor: nwse-resize; }
+.fl-resize-handle[data-edge="se"] { bottom: 0; right: 0; cursor: nwse-resize; }
+.fl-resize-handle[data-edge="sw"] { bottom: 0; left: 0; cursor: nesw-resize; }
+.fl-resize-handle[data-edge="se"]::after {
+  content: "";
+  position: absolute;
+  right: 3px; bottom: 3px;
+  width: 8px; height: 8px;
+  border-right: 3px solid #2563eb;
+  border-bottom: 3px solid #2563eb;
+}
+.modal-bg > .modal-box.fl-edge-resizable .modal-head {
+  cursor: default;
+}
+/* END FINLEDGER_ALL_MODAL_EDGE_RESIZE */
+</style>
 </head>
 <body>
   <div id="appRoot"></div>
@@ -920,7 +972,184 @@
         '  <div id="copyFloatBar" class="copy-bar hidden"><span id="copyFloatPreview" class="cb-txt mono"></span><button type="button" class="btn-primary" style="padding:3px 8px;font-size:11px;" onclick="copyActiveSelection()">Copy</button><button type="button" class="btn-dark" style="padding:2px 6px;font-size:11px;" onclick="hideCopyBar()">X</button></div>\n' +
         '  <div id="copyToast" class="copy-toast hidden"></div>\n' +
         '  <script id="finledgerCore">' + scriptText + '<' + '/script>';
-      return '<!doctype html>\n<html lang="en">\n<head>\n' + headHtml + '\n</head>\n<body>\n' + bodyShell + '\n</body>\n</html>';
+      return '<!doctype html>\n<html lang="en">\n<head>\n' + headHtml + '\n</head>\n<body>\n' + bodyShell + '\n
+<!-- FINLEDGER_ALL_MODAL_EDGE_RESIZE -->
+<script id="finledgerAllModalEdgeResize">
+(function () {
+  if (window.__finledgerEdgeResizeInstalled) return;
+  window.__finledgerEdgeResizeInstalled = true;
+
+  var edges = ["n","s","e","w","ne","nw","se","sw"];
+  var active = null;
+
+  function visible(el) {
+    return !!(el && el.getClientRects().length &&
+      getComputedStyle(el).display !== "none");
+  }
+
+  function setup(box) {
+    if (!box || box.dataset.flResizeReady === "1") return;
+    var parent = box.parentElement;
+    if (!parent || !parent.classList.contains("modal-bg")) return;
+    if (!visible(parent)) return;
+
+    var r = box.getBoundingClientRect();
+    var p = parent.getBoundingClientRect();
+    if (r.width < 100 || r.height < 100) return;
+
+    var key = parent.id || ("modal-" +
+      Array.prototype.indexOf.call(
+        document.querySelectorAll(".modal-bg"), parent
+      ));
+
+    box.dataset.flResizeKey = key;
+    box.dataset.flResizeReady = "1";
+    box.classList.add("fl-edge-resizable");
+
+    var saved = null;
+    try {
+      saved = JSON.parse(localStorage.getItem(
+        "finledger-modal-size-" + key
+      ) || "null");
+    } catch (e) {}
+
+    var width = saved && saved.width ? saved.width : r.width;
+    var height = saved && saved.height ? saved.height : r.height;
+    var left = saved && saved.left !== undefined
+      ? saved.left : r.left - p.left;
+    var top = saved && saved.top !== undefined
+      ? saved.top : r.top - p.top;
+
+    box.style.left = left + "px";
+    box.style.top = top + "px";
+    box.style.width = width + "px";
+    box.style.height = height + "px";
+    box.style.maxWidth = "none";
+    box.style.maxHeight = "none";
+
+    edges.forEach(function (edge) {
+      var handle = document.createElement("div");
+      handle.className = "fl-resize-handle";
+      handle.dataset.edge = edge;
+      handle.setAttribute("aria-label", "Resize window from " + edge);
+
+      handle.addEventListener("pointerdown", function (e) {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        e.stopPropagation();
+
+        var rect = box.getBoundingClientRect();
+        var parentRect = parent.getBoundingClientRect();
+
+        active = {
+          box: box,
+          parent: parent,
+          edge: edge,
+          startX: e.clientX,
+          startY: e.clientY,
+          left: rect.left - parentRect.left,
+          top: rect.top - parentRect.top,
+          width: rect.width,
+          height: rect.height
+        };
+
+        handle.setPointerCapture(e.pointerId);
+      });
+
+      box.appendChild(handle);
+    });
+  }
+
+  document.addEventListener("pointermove", function (e) {
+    if (!active) return;
+
+    var a = active;
+    var p = a.parent.getBoundingClientRect();
+    var dx = e.clientX - a.startX;
+    var dy = e.clientY - a.startY;
+
+    var left = a.left;
+    var top = a.top;
+    var width = a.width;
+    var height = a.height;
+
+    if (a.edge.indexOf("e") !== -1) width = a.width + dx;
+    if (a.edge.indexOf("s") !== -1) height = a.height + dy;
+
+    if (a.edge.indexOf("w") !== -1) {
+      width = a.width - dx;
+      left = a.left + dx;
+    }
+    if (a.edge.indexOf("n") !== -1) {
+      height = a.height - dy;
+      top = a.top + dy;
+    }
+
+    width = Math.max(360, Math.min(width, p.width - left));
+    height = Math.max(220, Math.min(height, p.height - top));
+
+    if (left < 0) {
+      width += left;
+      left = 0;
+    }
+    if (top < 0) {
+      height += top;
+      top = 0;
+    }
+
+    a.box.style.left = left + "px";
+    a.box.style.top = top + "px";
+    a.box.style.width = width + "px";
+    a.box.style.height = height + "px";
+  });
+
+  function finishResize() {
+    if (!active) return;
+    var a = active;
+    var box = a.box;
+    var parentRect = a.parent.getBoundingClientRect();
+    var rect = box.getBoundingClientRect();
+
+    try {
+      localStorage.setItem(
+        "finledger-modal-size-" + box.dataset.flResizeKey,
+        JSON.stringify({
+          width: rect.width,
+          height: rect.height,
+          left: rect.left - parentRect.left,
+          top: rect.top - parentRect.top
+        })
+      );
+    } catch (e) {}
+
+    active = null;
+  }
+
+  document.addEventListener("pointerup", finishResize);
+  document.addEventListener("pointercancel", finishResize);
+
+  function scan() {
+    document.querySelectorAll(".modal-bg > .modal-box")
+      .forEach(setup);
+  }
+
+  var observer = new MutationObserver(scan);
+  observer.observe(document.documentElement, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["class"]
+  });
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", scan);
+  } else {
+    scan();
+  }
+})();
+</script>
+<!-- END FINLEDGER_ALL_MODAL_EDGE_RESIZE -->
+</body>\n</html>';
     }
 
     async function autoSyncHtmlInPlace() {
@@ -11083,5 +11312,182 @@
     void restoreHandles();
     void sbBootstrapSession();
   </script>
+
+<!-- FINLEDGER_ALL_MODAL_EDGE_RESIZE -->
+<script id="finledgerAllModalEdgeResize">
+(function () {
+  if (window.__finledgerEdgeResizeInstalled) return;
+  window.__finledgerEdgeResizeInstalled = true;
+
+  var edges = ["n","s","e","w","ne","nw","se","sw"];
+  var active = null;
+
+  function visible(el) {
+    return !!(el && el.getClientRects().length &&
+      getComputedStyle(el).display !== "none");
+  }
+
+  function setup(box) {
+    if (!box || box.dataset.flResizeReady === "1") return;
+    var parent = box.parentElement;
+    if (!parent || !parent.classList.contains("modal-bg")) return;
+    if (!visible(parent)) return;
+
+    var r = box.getBoundingClientRect();
+    var p = parent.getBoundingClientRect();
+    if (r.width < 100 || r.height < 100) return;
+
+    var key = parent.id || ("modal-" +
+      Array.prototype.indexOf.call(
+        document.querySelectorAll(".modal-bg"), parent
+      ));
+
+    box.dataset.flResizeKey = key;
+    box.dataset.flResizeReady = "1";
+    box.classList.add("fl-edge-resizable");
+
+    var saved = null;
+    try {
+      saved = JSON.parse(localStorage.getItem(
+        "finledger-modal-size-" + key
+      ) || "null");
+    } catch (e) {}
+
+    var width = saved && saved.width ? saved.width : r.width;
+    var height = saved && saved.height ? saved.height : r.height;
+    var left = saved && saved.left !== undefined
+      ? saved.left : r.left - p.left;
+    var top = saved && saved.top !== undefined
+      ? saved.top : r.top - p.top;
+
+    box.style.left = left + "px";
+    box.style.top = top + "px";
+    box.style.width = width + "px";
+    box.style.height = height + "px";
+    box.style.maxWidth = "none";
+    box.style.maxHeight = "none";
+
+    edges.forEach(function (edge) {
+      var handle = document.createElement("div");
+      handle.className = "fl-resize-handle";
+      handle.dataset.edge = edge;
+      handle.setAttribute("aria-label", "Resize window from " + edge);
+
+      handle.addEventListener("pointerdown", function (e) {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        e.stopPropagation();
+
+        var rect = box.getBoundingClientRect();
+        var parentRect = parent.getBoundingClientRect();
+
+        active = {
+          box: box,
+          parent: parent,
+          edge: edge,
+          startX: e.clientX,
+          startY: e.clientY,
+          left: rect.left - parentRect.left,
+          top: rect.top - parentRect.top,
+          width: rect.width,
+          height: rect.height
+        };
+
+        handle.setPointerCapture(e.pointerId);
+      });
+
+      box.appendChild(handle);
+    });
+  }
+
+  document.addEventListener("pointermove", function (e) {
+    if (!active) return;
+
+    var a = active;
+    var p = a.parent.getBoundingClientRect();
+    var dx = e.clientX - a.startX;
+    var dy = e.clientY - a.startY;
+
+    var left = a.left;
+    var top = a.top;
+    var width = a.width;
+    var height = a.height;
+
+    if (a.edge.indexOf("e") !== -1) width = a.width + dx;
+    if (a.edge.indexOf("s") !== -1) height = a.height + dy;
+
+    if (a.edge.indexOf("w") !== -1) {
+      width = a.width - dx;
+      left = a.left + dx;
+    }
+    if (a.edge.indexOf("n") !== -1) {
+      height = a.height - dy;
+      top = a.top + dy;
+    }
+
+    width = Math.max(360, Math.min(width, p.width - left));
+    height = Math.max(220, Math.min(height, p.height - top));
+
+    if (left < 0) {
+      width += left;
+      left = 0;
+    }
+    if (top < 0) {
+      height += top;
+      top = 0;
+    }
+
+    a.box.style.left = left + "px";
+    a.box.style.top = top + "px";
+    a.box.style.width = width + "px";
+    a.box.style.height = height + "px";
+  });
+
+  function finishResize() {
+    if (!active) return;
+    var a = active;
+    var box = a.box;
+    var parentRect = a.parent.getBoundingClientRect();
+    var rect = box.getBoundingClientRect();
+
+    try {
+      localStorage.setItem(
+        "finledger-modal-size-" + box.dataset.flResizeKey,
+        JSON.stringify({
+          width: rect.width,
+          height: rect.height,
+          left: rect.left - parentRect.left,
+          top: rect.top - parentRect.top
+        })
+      );
+    } catch (e) {}
+
+    active = null;
+  }
+
+  document.addEventListener("pointerup", finishResize);
+  document.addEventListener("pointercancel", finishResize);
+
+  function scan() {
+    document.querySelectorAll(".modal-bg > .modal-box")
+      .forEach(setup);
+  }
+
+  var observer = new MutationObserver(scan);
+  observer.observe(document.documentElement, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["class"]
+  });
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", scan);
+  } else {
+    scan();
+  }
+})();
+</script>
+<!-- END FINLEDGER_ALL_MODAL_EDGE_RESIZE -->
 </body>
 </html>
