@@ -1,0 +1,56 @@
+name: Deploy FinLedger to GitHub Pages
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Prepare static site folder
+        run: |
+          mkdir -p _site
+          cp index.html _site/index.html
+          touch _site/.nojekyll
+          if [ -f config.js ]; then
+            cp config.js _site/config.js
+          else
+            echo "/* Injecting GitHub Variables/Secrets into _site/config.js */"
+            cat > _site/config.js <<'EOF'
+          window.FINLEDGER_SUPABASE_URL = '${{ vars.SUPABASE_URL }}';
+          window.FINLEDGER_SUPABASE_ANON_KEY = '${{ vars.SUPABASE_PUBLISHABLE_KEY }}';
+          EOF
+          fi
+
+      - name: Verify no service_role secret leaked into _site
+        run: |
+          if grep -rnE "sb_secret_|SUPABASE_SERVICE_ROLE_KEY" _site/; then
+            echo "ERROR: Secret key detected in published site!"
+            exit 1
+          fi
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
