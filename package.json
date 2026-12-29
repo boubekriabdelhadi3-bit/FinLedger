@@ -1,0 +1,15 @@
+{
+  "name": "finledger-enterprise-portal",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "FinLedger Query & Invoice Suite standalone portal for Supabase + GitHub Pages",
+  "scripts": {
+    "verify": "node scripts/verify-project.mjs index.html",
+    "migrate:data": "node scripts/migrate-supabase-data.mjs",
+    "migrate:storage": "node scripts/migrate-supabase-storage.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

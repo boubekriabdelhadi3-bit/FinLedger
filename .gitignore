@@ -1,0 +1,20 @@
+# Local secrets & environment variables (NEVER commit)
+.env
+.env.*
+*.secret
+*.pem
+*.key
+
+# Local migration backups exported from OLD Supabase
+migration-backup/
+
+# Optional local config if injecting via GitHub Actions Variables instead
+# (Uncomment below if you do NOT want config.js committed)
+# config.js
+
+# OS / editor / runtime
+node_modules/
+_site/
+.DS_Store
+Thumbs.db
+*.log
